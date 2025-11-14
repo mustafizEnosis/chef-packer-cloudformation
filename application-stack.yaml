@@ -1,0 +1,134 @@
+Metadata:
+  Purpose: Immutable Auto-Scaling Web Server with HTTP and SSH access
+
+Parameters:
+  LatestAMIId:
+    Description: The Golden AMI ID for the EC2 instance (e.g., ami-0abcdef1234567890)
+    Type: AWS::EC2::Image::Id
+  MyInstanceType:
+    Type: String
+    Description: Select your EC2 instance type
+    AllowedValues:
+      - t3.micro
+      - t3.small
+  keyPairName:
+    Description: Name of an existing EC2 KeyPair to enable SSH access to the instances
+    Type: AWS::EC2::KeyPair::KeyName
+
+  MainVPC:
+    Type: AWS::EC2::VPC::Id
+    Description: The VPC ID (provided by the root stack)
+  
+  PublicSubnetIds:
+    Type: 'List<AWS::EC2::Subnet::Id>'
+    Description: The Public Subnet ID (provided by the root stack)
+
+  MyALBSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security Group ID for the Application Load Balancer
+
+  MySecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security Group ID for the EC2 instances
+
+
+Resources:
+  MyLoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Type: application
+      Scheme: internet-facing
+      # Assign the subnets and security groups
+      Subnets: !Ref PublicSubnetIds
+      SecurityGroups:
+        - !Ref MyALBSecurityGroup
+      Tags:
+        - Key: Name
+          Value: MyApplicationALB
+
+  MyTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      # Assign the VPC from the parameters
+      VpcId: !Ref MainVPC
+      Port: 80
+      Protocol: HTTP
+      # This is the protocol and port the ALB uses to check the health of targets
+      HealthCheckProtocol: HTTP
+      HealthCheckPath: / # Change this to your app's health check page
+      HealthCheckIntervalSeconds: 30
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 2
+      Matcher:
+        HttpCode: '200' # Targets are healthy if they return an HTTP 200
+      # This example uses 'instance' targets (EC2 instances).
+      # You could also use 'ip' for containers (ECS/EKS).
+      TargetType: instance
+      Tags:
+        - Key: Name
+          Value: SimpleWebServerTG
+
+  MyALBListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      # Use !Ref to get the ARN of the ALB we just created
+      LoadBalancerArn: !Ref MyLoadBalancer
+      Port: 80
+      Protocol: HTTP
+      # DefaultAction forwards traffic to our target group
+      DefaultActions:
+        - Type: forward
+          # Use !Ref to get the ARN of the Target Group we just created
+          TargetGroupArn: !Ref MyTargetGroup
+
+  MyLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        InstanceType: !Ref MyInstanceType
+        ImageId: !Ref LatestAMIId
+        SecurityGroupIds:
+          - !Ref MySecurityGroup
+        KeyName: !Ref keyPairName # Replace with your actual key pair name
+
+  MyAutoScalingGroup:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: !Ref PublicSubnetIds
+      LaunchTemplate:
+        LaunchTemplateId: !Ref MyLaunchTemplate
+        Version: !GetAtt MyLaunchTemplate.LatestVersionNumber
+      MinSize: '2'
+      MaxSize: '2'
+      DesiredCapacity: '2'
+      TargetGroupARNs:
+        - !Ref MyTargetGroup
+    UpdatePolicy:
+      AutoScalingRollingUpdate:
+        # Keep at least 2 instances running at all times
+        MinInstancesInService: '0'
+        
+        # Replace 1 instance at a time
+        MaxBatchSize: '1'
+        
+        # Wait 5 minutes after a new instance launches
+        # before continuing, to allow it to warm up.
+        PauseTime: PT5M
+        
+        # Suspend these processes during the update to
+        # prevent interference from other scaling activities.
+        SuspendProcesses:
+          - HealthCheck
+          - ReplaceUnhealthy
+          - AZRebalance
+          - AlarmNotification
+          - ScheduledActions
+
+Outputs:
+  LoadBalancerDNS:
+    Description: The DNS name (URL) of the Application Load Balancer
+    Value: !GetAtt MyLoadBalancer.DNSName
+    Export:
+      # You can import this value into other stacks
+      Name: !Sub '${AWS::StackName}-ALB-DNS'

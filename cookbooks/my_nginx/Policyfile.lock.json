@@ -1,0 +1,88 @@
+{
+  "revision_id": "1aaecbe3b2907aa9690395e21196bf84e5631adef2bec9e636fe52dacd03c6ed",
+  "name": "my_nginx_ubuntu",
+  "run_list": [
+    "recipe[my_nginx::default]",
+    "recipe[os-hardening::default]",
+    "recipe[audit::default]"
+  ],
+  "included_policy_locks": [
+
+  ],
+  "cookbook_locks": {
+    "audit": {
+      "version": "9.5.0",
+      "identifier": "4f2cbe355786b19360128bb32c003545535e2c96",
+      "dotted_decimal_identifier": "22285718610478769.41482454345919488.58571867696278",
+      "cache_key": "audit-9.5.0-supermarket.chef.io",
+      "origin": "https://supermarket.chef.io:443/api/v1/cookbooks/audit/versions/9.5.0/download",
+      "source_options": {
+        "artifactserver": "https://supermarket.chef.io:443/api/v1/cookbooks/audit/versions/9.5.0/download",
+        "version": "9.5.0"
+      }
+    },
+    "my_nginx": {
+      "version": "0.1.1",
+      "identifier": "7fe2a362e1475b866ab92a24b57505130766f416",
+      "dotted_decimal_identifier": "35996513408730971.37834990387770741.5579286705174",
+      "source": ".",
+      "cache_key": null,
+      "scm_info": null,
+      "source_options": {
+        "path": "."
+      }
+    },
+    "os-hardening": {
+      "version": "4.2.0",
+      "identifier": "9b2fb399187aab04d3f68b5fba22a93b528529f4",
+      "dotted_decimal_identifier": "43681069804321451.1358955760564770.186072252623348",
+      "cache_key": "os-hardening-4.2.0-supermarket.chef.io",
+      "origin": "https://supermarket.chef.io:443/api/v1/cookbooks/os-hardening/versions/4.2.0/download",
+      "source_options": {
+        "artifactserver": "https://supermarket.chef.io:443/api/v1/cookbooks/os-hardening/versions/4.2.0/download",
+        "version": "4.2.0"
+      }
+    }
+  },
+  "default_attributes": {
+    "audit": {
+      "compliance_phase": true,
+      "reporter": "chef-server-automate",
+      "profiles": {
+        "dev-sec/linux-baseline": {
+          "git": "https://github.com/dev-sec/linux-baseline"
+        }
+      }
+    }
+  },
+  "override_attributes": {
+
+  },
+  "solution_dependencies": {
+    "Policyfile": [
+      [
+        "audit",
+        "= 9.5.0"
+      ],
+      [
+        "my_nginx",
+        ">= 0.0.0"
+      ],
+      [
+        "os-hardening",
+        "= 4.2.0"
+      ]
+    ],
+    "dependencies": {
+      "audit (9.5.0)": [
+
+      ],
+      "my_nginx (0.1.1)": [
+
+      ],
+      "os-hardening (4.2.0)": [
+
+      ]
+    }
+  }
+}

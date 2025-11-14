@@ -1,0 +1,68 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Root stack to deploy network and application nested stacks.
+
+Parameters:
+  # --- S3 URLs for the child templates ---
+  NetworkTemplateURL:
+    Description: S3 URL for the network-stack.yaml template
+    Type: String
+    Default: "https://cfn-template-files-321.s3.amazonaws.com/network-stack.yaml" # CHANGE THIS
+
+  AppTemplateURL:
+    Description: S3 URL for the application-stack.yaml template
+    Type: String
+    Default: "https://cfn-template-files-321.s3.amazonaws.com/application-stack.yaml" # CHANGE THIS
+
+  LatestAMIId:
+    Description: The Golden AMI ID for the EC2 instance (e.g., ami-0abcdef1234567890)
+    Type: AWS::EC2::Image::Id
+  MyInstanceType:
+    Type: String
+    Description: Select your EC2 instance type
+    AllowedValues:
+      - t3.micro
+      - t3.small
+  keyPairName:
+    Description: Name of an existing EC2 KeyPair to enable SSH access to the instances
+    Type: AWS::EC2::KeyPair::KeyName
+
+Resources:
+  # 1. Deploy the Network Child Stack
+  NetworkStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref NetworkTemplateURL
+      # You can also pass parameters to the network stack if needed
+      # Parameters:
+      #   VpcCidr: 10.10.0.0/16
+  
+  # 2. Deploy the Application Child Stack
+  ApplicationStack:
+    Type: AWS::CloudFormation::Stack
+    # This ensures the network is built FIRST
+    Properties:
+      TemplateURL: !Ref AppTemplateURL
+      # --- This is the magic ---
+      # Pass parameters to the application stack
+      Parameters:
+        # Get the VPC ID from the NetworkStack's Output
+        MainVPC: !GetAtt NetworkStack.Outputs.MainVPCId
+        
+        # Get the Subnet ID from the NetworkStack's Output
+        PublicSubnetIds: 
+          !Join [ ",", [
+              !GetAtt NetworkStack.Outputs.PublicSubnet1Id,
+              !GetAtt NetworkStack.Outputs.PublicSubnet2Id
+            ]
+          ]
+
+        MyALBSecurityGroup: !GetAtt NetworkStack.Outputs.MyALBSecurityGroupId
+        
+        MySecurityGroup: !GetAtt NetworkStack.Outputs.MySecurityGroupId
+        
+        # Pass through the AMI parameter from this root stack
+        LatestAMIId: !Ref LatestAMIId
+        
+        MyInstanceType: !Ref MyInstanceType
+
+        keyPairName: !Ref keyPairName
